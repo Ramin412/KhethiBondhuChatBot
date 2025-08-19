@@ -1,69 +1,69 @@
-# python 3.8 (3.8.16) or it doesn't work
-# pip install streamlit streamlit-chat langchain python-dotenv
+# Digital KriShi Assistant For the Farmers where they can get real-time information about weather, soil conditions, and crop management.
+
+
 import streamlit as st
 from streamlit_chat import message
 from dotenv import load_dotenv
 import os
-
-from langchain.chat_models import ChatOpenAI
-from langchain.schema import (
-    SystemMessage,
-    HumanMessage,
-    AIMessage
-)
+from openai import OpenAI
 
 
 def init():
-    # Load the OpenAI API key from the environment variable
     load_dotenv()
-    
-    # test that the API key exists
-    if os.getenv("OPENAI_API_KEY") is None or os.getenv("OPENAI_API_KEY") == "":
-        print("OPENAI_API_KEY is not set")
-        exit(1)
-    else:
-        print("OPENAI_API_KEY is set")
 
-    # setup streamlit page
+    api_key = os.getenv("OPENROUTER_API_KEY")
+    if not api_key:
+        st.error("⚠️ OPENROUTER_API_KEY is not set in your .env file.")
+        st.stop()
+
     st.set_page_config(
-        page_title="Your own ChatGPT",
-        page_icon="🤖"
+        page_title="Farmer Assistant",
+        page_icon="🤖",
+        layout="centered"
     )
+
+def get_openrouter_response(messages):
+    client = OpenAI(
+        base_url="https://openrouter.ai/api/v1",
+        api_key=os.getenv("OPENROUTER_API_KEY")
+    )
+
+    safe_max_tokens = 3600
+
+    completion = client.chat.completions.create(
+        model="openai/gpt-4o",
+        messages=messages,
+        max_tokens=safe_max_tokens
+    )
+
+    return completion.choices[0].message.content
 
 
 def main():
     init()
 
-    chat = ChatOpenAI(temperature=0)
-
-    # initialize message history
     if "messages" not in st.session_state:
         st.session_state.messages = [
-            SystemMessage(content="You are a helpful assistant.")
+            {"role": "system", "content": "You are a helpful assistant."}
         ]
 
-    st.header("Your own ChatGPT 🤖")
+    st.header("Hi KriShi BonDhu 🤖")
 
-    # sidebar with user input
-    with st.sidebar:
-        user_input = st.text_input("Your message: ", key="user_input")
+   
+    user_input = st.text_input("Your message:", key="user_input")
+    if user_input:
+        st.session_state.messages.append({"role": "user", "content": user_input})
+        with st.spinner("Thinking..."):
+            response_content = get_openrouter_response(st.session_state.messages)
+        st.session_state.messages.append({"role": "assistant", "content": response_content})
 
-        # handle user input
-        if user_input:
-            st.session_state.messages.append(HumanMessage(content=user_input))
-            with st.spinner("Thinking..."):
-                response = chat(st.session_state.messages)
-            st.session_state.messages.append(
-                AIMessage(content=response.content))
-
-    # display message history
-    messages = st.session_state.get('messages', [])
-    for i, msg in enumerate(messages[1:]):
-        if i % 2 == 0:
-            message(msg.content, is_user=True, key=str(i) + '_user')
+  
+    for i, msg in enumerate(st.session_state.messages[1:]):
+        if msg["role"] == "user":
+            message(msg["content"], is_user=True, key=f"user_{i}")
         else:
-            message(msg.content, is_user=False, key=str(i) + '_ai')
+            message(msg["content"], is_user=False, key=f"ai_{i}")
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()
